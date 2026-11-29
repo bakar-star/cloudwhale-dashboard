@@ -116,6 +116,12 @@
         },
         "$other": {
           ".validate": false
+        },
+        "b": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000000"
+        },
+        "co": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000000"
         }
       }
     }

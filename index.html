@@ -313,6 +313,8 @@ function note(list,online){
     if(d.users)m.push('The database refused to share <code>users</code>. Publish the new <code>firebase/database.rules.json</code> under Realtime Database &gt; Rules.');
     if(d.presence)m.push('The database refused <code>presence</code>. Publish the new rules.');
     if(d.rooms)m.push('The database refused <code>rooms</code>. Publish the new rules.');
+    const bad=online.filter(x=>x.p&&x.p.b!=null&&x.st!=='play'&&x.st!=='pause'&&(x.p.b>x.best||x.p.co>x.coins));
+    if(bad.length)m.push(`<b>Saves are not reaching the server</b> for ${bad.length} online player${bad.length>1?'s':''} (${bad.slice(0,4).map(x=>esc(x.name)).join(', ')}): the game shows higher coins/best than the database holds. Publish the latest <code>firebase/database.rules.json</code>, then check the game toast / browser console for the error.`);
     if(!d.users&&!list.length)m.push('No player profiles in the database yet. Profiles are created when a player next logs in to the game.');
     if(!d.presence&&list.length&&!online.length&&!Object.keys(pres).length)m.push('No live activity yet. Upload the updated game files (<code>js/cloud.js</code> and <code>index.html</code>); a player who logs in with them shows up as online within seconds.');
   }
