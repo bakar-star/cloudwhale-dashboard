@@ -226,13 +226,14 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:var(--panel2)}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(n||0).toLocaleString();
-const ago=ms=>{if(!ms)return '—';const s=Math.max(0,(Date.now()-ms)/1000);if(s<45)return 'just now';if(s<3600)return Math.round(s/60)+'m ago';if(s<86400)return Math.round(s/3600)+'h ago';return Math.round(s/86400)+'d ago'};
+const ago=ms=>{if(!ms)return '—';const s=Math.max(0,(NOW()-ms)/1000);if(s<45)return 'just now';if(s<3600)return Math.round(s/60)+'m ago';if(s<86400)return Math.round(s/3600)+'h ago';return Math.round(s/86400)+'d ago'};
 const day=ms=>ms?new Date(ms).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—';
 const COL=['#1f86d4','#ff6fa8','#2bb673','#8e6cf0','#ff9f1c','#17a2b8','#e5484d','#5b6ee1'];
 const hue=n=>COL[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%COL.length];
 const SKIN_N=['Classic','Sunny','Mint','Berry','Sky','Peach','Coral','Lilac','Gold','Ice','Night','Lava','Jade','Candy','Cosmic','Royal'];
 const ST={play:['Flying','#2bb673'],ready:['Getting ready','#17a2b8'],tutorial:['Tutorial','#8e6cf0'],pause:['Paused','#ff9f1c'],over:['Game over','#e5484d'],shop:['In shop','#ff6fa8'],menu:['In menu','#1f86d4']};
-const ONLINE=45000;                       // heartbeat is ~4-20s; 45s without one = gone
+let OFF=0;const NOW=()=>Date.now()+OFF;           // server-corrected clock: a wrong device clock can no longer make players look offline
+const ONLINE=90000;                       // heartbeat is ~4-20s; 45s without one = gone
 
 /* ---------- state ---------- */
 let users={},pres={},rooms={},sortK='best',sortD=-1,shown=25,demo=false,unsub=[],ticker=null;
@@ -244,7 +245,7 @@ $('#theme').onclick=()=>{const dark=matchMedia('(prefers-color-scheme:dark)').ma
 
 /* ---------- derived ---------- */
 function model(){
-  const now=Date.now(),list=Object.entries(users).map(([id,u])=>{
+  const now=NOW(),list=Object.entries(users).map(([id,u])=>{
     const p=pres[id],on=!!p&&now-(p.t||0)<ONLINE;
     const items=Object.keys(u.owned||{}).length+Object.keys(u.ownedB||{}).length;
     return{id,name:u.name||'?',best:u.best|0,coins:u.coins|0,skin:u.skin,items,own:Object.keys(u.owned||{}).length,ob:Object.keys(u.ownedB||{}),joined:u.joined||0,seen:on?p.t:(u.t||0),on,st:on?p.st:null,p:on?p:null,tut:u.tut};
@@ -255,6 +256,7 @@ function model(){
 /* ---------- render ---------- */
 function render(){
   if(!$('#app'))return;
+  if(connOk)$('#connT').textContent='live · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
   const M=model(),{list,online,now}=M,N=list.length;
   const playing=online.filter(x=>x.st==='play'||x.st==='ready'||x.st==='tutorial'||x.st==='pause').length;
   const newToday=list.filter(x=>now-x.joined<864e5).length,act24=list.filter(x=>now-x.seen<864e5).length;
@@ -323,7 +325,7 @@ function note(list,online){
 
 /* ---------- table ---------- */
 function table(list){
-  const q=$('#q').value.trim().toLowerCase(),f=$('#flt').value,now=Date.now();
+  const q=$('#q').value.trim().toLowerCase(),f=$('#flt').value,now=NOW();
   let a=list.filter(x=>(!q||x.name.toLowerCase().includes(q))&&(f==='all'||(f==='on'&&x.on)||(f==='play'&&x.on&&['play','pause','ready','tutorial'].includes(x.st))||(f==='new'&&now-x.joined<864e5)||(f==='idle'&&!x.on)));
   const v=x=>sortK==='status'?(x.on?1:0):sortK==='name'?x.name.toLowerCase():x[sortK];
   a.sort((x,y)=>{const p=v(x),r=v(y);return(p>r?1:p<r?-1:0)*sortD});
@@ -359,7 +361,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeD()});
 document.addEventListener('click',e=>{const r=e.target.closest('[data-id]');if(r&&!r.closest('#drawer'))drawer(r.dataset.id)});
 
 /* ---------- connection pill ---------- */
-function conn(ok,t){$('#conn .dot').classList.toggle('off',!ok);$('#connT').textContent=t}
+let connOk=false;function conn(ok,t){connOk=ok&&t==='live';$('#conn .dot').classList.toggle('off',!ok);$('#connT').textContent=t}
 
 /* ---------- live data ---------- */
 function show(){$('#gate').classList.remove('on');$('#app').style.display='block';$('#out').style.display=demo?'none':'';render();clearInterval(ticker);ticker=setInterval(render,5000)}
@@ -374,6 +376,7 @@ async function live(F,user){
   unsub=[sub('users',v=>users=v),sub('presence',v=>pres=v),sub('rooms',v=>rooms=v)];
   await new Promise(res=>{const t=setTimeout(res,6000),c=setInterval(()=>{if(got.users&&got.presence&&got.rooms){clearInterval(c);clearTimeout(t);res()}},80)});
   window.__denied=denied;conn(true,'live');shownOnce=true;show();
+  onValue(ref(db,'.info/serverTimeOffset'),s=>{OFF=s.val()||0;render()});
   onValue(ref(db,'.info/connected'),s=>conn(!!s.val(),s.val()?'live':'reconnecting'));
 }
 let shownOnce=false,me='';
@@ -395,7 +398,7 @@ $('#out').onclick=async()=>{unsub.forEach(u=>u&&u());clearInterval(ticker);const
 
 /* ---------- demo data ---------- */
 function startDemo(){
-  demo=true;const now=Date.now(),R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+  demo=true;const now=NOW(),R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
   const names=['Bubbles','NimbusNate','DonutDan','Whalesome','CloudKiki','SkyPie','Orca_Max','JellyJo','PuffyPuff','Moby_Dev','StormChaser','Sprinkles','AquaAmy','Zephyr','Tofu_Whale','LunaLoop','Captain_Fin','PixelPod','GlazeKing','Foggy','Mochi','Rainbow_R','Tidal_T','Cumulus','Nova','BlueBeluga','Kelp','Squall','Marlin','Pearl'];
   const BO=['turbo','magnet','shield','dollar','scuba','speed','spinner','moto','sleigh','rocket'];
   users={};pres={};rooms={};
@@ -406,7 +409,7 @@ function startDemo(){
   rooms={KQXM:{meta:{mode:'race',round:2},lobby:{a:{name:'Bubbles'},b:{name:'Foggy'},c:{name:'Orca_Max'}},players:{a:{al:1},b:{al:1},c:{al:0}}},
          PLNT:{lobby:{a:{name:'SkyPie'}}},HJWE:{meta:{mode:'last',round:1},lobby:{a:{name:'Moby_Dev'},b:{name:'Nova'}},players:{a:{al:1},b:{al:1}}}};
   conn(true,'demo data');show();
-  setInterval(()=>{const ids=Object.keys(pres);ids.forEach(id=>{const p=pres[id];p.t=Date.now()-R(0,12)*1000;if(p.st==='play'){p.d+=R(8,40);p.c+=R(0,3)}if(Math.random()<.04){p.st=['play','menu','shop','over','pause'][R(0,4)]}})},2000);
+  setInterval(()=>{const ids=Object.keys(pres);ids.forEach(id=>{const p=pres[id];p.t=NOW()-R(0,12)*1000;if(p.st==='play'){p.d+=R(8,40);p.c+=R(0,3)}if(Math.random()<.04){p.st=['play','menu','shop','over','pause'][R(0,4)]}})},2000);
 }
 $('#demo').onclick=startDemo;
 if(/[?&]demo=1/.test(location.search))startDemo();
