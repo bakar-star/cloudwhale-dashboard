@@ -183,7 +183,7 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:var(--panel2)}
   </section>
 
   <section class="grid cols2">
-    <div class="card"><h2>Multiplayer rooms <small id="roomN"></small></h2><div class="live" id="rooms" style="max-height:300px"></div></div>
+    <div class="card"><h2>Multiplayer rooms <small id="roomN"></small> <button id="purge" type="button" style="float:right;font:inherit;font-size:12px;padding:3px 10px;border-radius:8px;border:1px solid var(--line,#8884);background:transparent;color:inherit;cursor:pointer">Clear finished rooms</button></h2><div class="live" id="rooms" style="max-height:300px"></div></div>
     <div class="card"><h2>Skins in use <small>equipped</small></h2><div class="bars" id="skins"></div></div>
   </section>
 
@@ -230,10 +230,10 @@ const ago=ms=>{if(!ms)return '—';const s=Math.max(0,(NOW()-ms)/1000);if(s<45)r
 const day=ms=>ms?new Date(ms).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'—';
 const COL=['#1f86d4','#ff6fa8','#2bb673','#8e6cf0','#ff9f1c','#17a2b8','#e5484d','#5b6ee1'];
 const hue=n=>COL[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%COL.length];
-const SKIN_N=['Classic','Sunny','Mint','Berry','Sky','Peach','Coral','Lilac','Gold','Ice','Night','Lava','Jade','Candy','Cosmic','Royal'];
+const SKIN_N=['Violet','Bubblegum','Mint','Sunny','Shadow','Ocean','Lava','Lime','Frost','Peach','Teal','Cherry','Rootbeer','Pearl','Galaxy','Golden']; // same order as SKINS in the game's index.html
 const ST={play:['Flying','#2bb673'],ready:['Getting ready','#17a2b8'],tutorial:['Tutorial','#8e6cf0'],pause:['Paused','#ff9f1c'],over:['Game over','#e5484d'],shop:['In shop','#ff6fa8'],menu:['In menu','#1f86d4']};
 let OFF=0;const NOW=()=>Date.now()+OFF;           // server-corrected clock: a wrong device clock can no longer make players look offline
-const ONLINE=90000;                       // heartbeat is ~4-20s; 45s without one = gone
+const ONLINE=90000;                       // heartbeat is ~2-20s (60s if the tab is hidden); 90s without one = gone
 
 /* ---------- state ---------- */
 let users={},pres={},rooms={},sortK='best',sortD=-1,shown=25,demo=false,unsub=[],ticker=null;
@@ -367,6 +367,7 @@ let connOk=false;function conn(ok,t){connOk=ok&&t==='live';$('#conn .dot').class
 function show(){$('#gate').classList.remove('on');$('#app').style.display='block';$('#out').style.display=demo?'none':'';render();clearInterval(ticker);ticker=setInterval(render,5000)}
 
 async function live(F,user){
+  FB=F;
   const {db,ref,onValue,get}=F;let got={users:0,presence:0,rooms:0},denied={};me=user.email||user.uid;
   /* 1. is this account an admin? (the rules let each account read only its own admins/<uid>) */
   let isAdmin=false;try{isAdmin=(await get(ref(db,'admins/'+user.uid))).val()===true}catch(e){console.warn('admins read',e)}
@@ -379,7 +380,12 @@ async function live(F,user){
   onValue(ref(db,'.info/serverTimeOffset'),s=>{OFF=s.val()||0;render()});
   onValue(ref(db,'.info/connected'),s=>conn(!!s.val(),s.val()?'live':'reconnecting'));
 }
-let shownOnce=false,me='';
+let shownOnce=false,me='',FB=null;
+$('#purge').onclick=async()=>{if(demo||!FB)return;
+  const dead=Object.entries(rooms).filter(([c,r])=>!Object.keys(r.lobby||{}).length&&!Object.values(r.players||{}).some(p=>p&&p.al)).map(([c])=>c);
+  if(!dead.length)return alert('No finished rooms to clear.');
+  if(!confirm('Delete '+dead.length+' room(s) with nobody in the lobby and no live players?'))return;
+  try{await Promise.all(dead.map(c=>FB.remove(FB.ref(FB.db,'rooms/'+c))))}catch(e){alert('Could not clear rooms: '+(e.code||e.message))}};
 function gateErr(h){const e=$('#ge');e.innerHTML=h;e.style.display='block';$('#gb').disabled=false;$('#gb').textContent='SIGN IN';$('#gate').classList.add('on');$('#app').style.display='none'}
 
 $('#gf').onsubmit=async e=>{e.preventDefault();$('#ge').style.display='none';$('#gb').disabled=true;$('#gb').textContent='…';
