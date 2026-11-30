@@ -56,7 +56,7 @@ main{max-width:1280px;margin:0 auto;padding:16px max(14px,env(safe-area-inset-le
 .kpi .l{color:var(--mute);font-size:13px}
 .kpi .v{font-size:30px;font-weight:700;margin-top:2px}
 .kpi .s{font-size:12px;color:var(--mute);margin-top:2px;min-height:17px}
-.kpi.live .v{color:var(--green)}
+.kpi.kpi-on .v{color:var(--green)}
 
 /* live list */
 .live{display:flex;flex-direction:column;gap:8px;max-height:430px;overflow:auto;margin:0 -4px;padding:0 4px}
@@ -145,6 +145,10 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:var(--panel2)}
   tbody tr:hover td{background:none}
 }
 @media (max-width:380px){.kpis{grid-template-columns:1fr 1fr}.kpi .v{font-size:22px}}
+/* narrow phones: the top bar never overflows (title truncates, buttons keep their size) */
+.top h1{min-width:0;overflow:hidden;text-overflow:ellipsis}.top .btn,.pill{flex:none}
+@media (max-width:400px){.top{gap:8px}.top img{width:32px;height:32px}.top h1{font-size:16px}.pill{padding:4px 9px;font-size:12px}.top .btn{padding:8px 10px}}
+@media (max-width:340px){#connT{display:none}.pill{padding:6px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -263,7 +267,7 @@ function render(){
   const coins=list.reduce((a,x)=>a+x.coins,0),avg=N?Math.round(list.reduce((a,x)=>a+x.best,0)/N):0;
   const inMp=online.filter(x=>x.p&&x.p.mp).length;
   const K=[['Total players',fmt(N),`${fmt(newToday)} new today`,'--blue',''],
-    ['Online now',fmt(online.length),`${N?Math.round(online.length/N*100):0}% of players`,'--green','live'],
+    ['Online now',fmt(online.length),`${N?Math.round(online.length/N*100):0}% of players`,'--green','kpi-on'],
     ['Playing',fmt(playing),`${inMp} in multiplayer`,'--violet',''],
     ['Active 24h',fmt(act24),`${N?Math.round(act24/N*100):0}% of players`,'--sea',''],
     ['Avg best',fmt(avg)+' m','best distance per player','--gold',''],
